@@ -1,0 +1,216 @@
+// assets/js/graficos.js
+// Script externo para cumplir con Content Security Policy (CSP)
+
+(function() {
+    'use strict';
+    
+    // Variables globales
+    let chartInstance = null;
+    
+    // Función para inicializar los modales
+    function initModals() {
+        $('#modalEjecucion, #modalBugs, #datosModal, #modalGraficos').modal({
+            show: false
+        });
+    }
+    
+    // Función para generar gráfico
+    function generarGrafico() {
+        var tipo = $('#tipoGrafico').val();
+        var estado = $('#filtroGraficoEstado').val();
+        var metrica = $('#metricaGrafico').val();
+        
+        // Limpiar el contenedor
+        $('#contenedorGrafico').empty().append('<canvas id="chartCanvas"></canvas>');
+        
+        // Destruir instancia previa si existe
+        if (chartInstance) {
+            chartInstance.destroy();
+        }
+        
+        var ctx = document.getElementById('chartCanvas');
+        if (!ctx) {
+            console.error('Canvas no encontrado');
+            return;
+        }
+        
+        ctx = ctx.getContext('2d');
+        
+        // Datos de ejemplo (puedes obtenerlos dinámicamente via PHP o AJAX)
+        var labels = ['P. Funcionales', 'P. Regresion', 'P. No Funcionales', 'P. UX, Control'];
+        var dataValues = [85, 0, 0, 0];
+        
+        // Si se selecciona un estado específico, filtrar datos
+        if (estado) {
+            labels = [estado];
+            // Aquí deberías obtener el valor real del estado seleccionado
+            dataValues = [85]; // Valor de ejemplo
+        }
+        
+        // Configurar colores según el tipo de métrica
+        var backgroundColors = [
+            'rgba(75, 192, 192, 0.6)',
+            'rgba(54, 162, 235, 0.6)',
+            'rgba(255, 206, 86, 0.6)',
+            'rgba(255, 99, 132, 0.6)'
+        ];
+        
+        var borderColors = [
+            'rgba(75, 192, 192, 1)',
+            'rgba(54, 162, 235, 1)',
+            'rgba(255, 206, 86, 1)',
+            'rgba(255, 99, 132, 1)'
+        ];
+        
+        // Ajustar colores según métrica
+        if (metrica === 'exitoso') {
+            backgroundColors = ['rgba(40, 167, 69, 0.6)', 'rgba(40, 167, 69, 0.6)', 'rgba(40, 167, 69, 0.6)', 'rgba(40, 167, 69, 0.6)'];
+            borderColors = ['rgba(40, 167, 69, 1)', 'rgba(40, 167, 69, 1)', 'rgba(40, 167, 69, 1)', 'rgba(40, 167, 69, 1)'];
+        } else if (metrica === 'fallido') {
+            backgroundColors = ['rgba(220, 53, 69, 0.6)', 'rgba(220, 53, 69, 0.6)', 'rgba(220, 53, 69, 0.6)', 'rgba(220, 53, 69, 0.6)'];
+            borderColors = ['rgba(220, 53, 69, 1)', 'rgba(220, 53, 69, 1)', 'rgba(220, 53, 69, 1)', 'rgba(220, 53, 69, 1)'];
+        } else if (metrica === 'bloqueado') {
+            backgroundColors = ['rgba(255, 193, 7, 0.6)', 'rgba(255, 193, 7, 0.6)', 'rgba(255, 193, 7, 0.6)', 'rgba(255, 193, 7, 0.6)'];
+            borderColors = ['rgba(255, 193, 7, 1)', 'rgba(255, 193, 7, 1)', 'rgba(255, 193, 7, 1)', 'rgba(255, 193, 7, 1)'];
+        }
+        
+        var datos = {
+            labels: labels,
+            datasets: [{
+                label: metrica.replace('_', ' ').toUpperCase(),
+                data: dataValues,
+                backgroundColor: backgroundColors,
+                borderColor: borderColors,
+                borderWidth: 2
+            }]
+        };
+
+        var config = {
+            type: tipo,
+            data: datos,
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'top',
+                        labels: {
+                            font: {
+                                size: 14
+                            }
+                        }
+                    },
+                    title: {
+                        display: true,
+                        text: 'Resultados por ' + metrica.replace('_', ' ').toUpperCase(),
+                        font: {
+                            size: 16,
+                            weight: 'bold'
+                        }
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                let label = context.dataset.label || '';
+                                if (label) {
+                                    label += ': ';
+                                }
+                                label += context.parsed.y !== undefined ? context.parsed.y : context.parsed;
+                                return label;
+                            }
+                        }
+                    }
+                },
+                scales: tipo !== 'pie' ? {
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            font: {
+                                size: 12
+                            }
+                        }
+                    },
+                    x: {
+                        ticks: {
+                            font: {
+                                size: 12
+                            }
+                        }
+                    }
+                } : {}
+            }
+        };
+
+        // Crear nuevo gráfico
+        try {
+            chartInstance = new Chart(ctx, config);
+            console.log('Gráfico generado exitosamente');
+        } catch (error) {
+            console.error('Error al generar gráfico:', error);
+            $('#contenedorGrafico').html(
+                '<div class="alert alert-danger text-center" style="margin-top: 150px;">' +
+                '<i class="fa fa-exclamation-triangle"></i> Error al generar el gráfico. Por favor, intenta nuevamente.' +
+                '</div>'
+            );
+        }
+    }
+    
+    // Función para mostrar mensaje de éxito
+    function showSuccessMessage(message) {
+        var alert = $('<div class="alert alert-success alert-dismissible fade in" role="alert">' +
+            '<button type="button" class="close" data-dismiss="alert" aria-label="Close">' +
+            '<span aria-hidden="true">&times;</span></button>' +
+            '<strong><i class="fa fa-check"></i> Éxito:</strong> ' + message +
+            '</div>');
+        
+        $('.widget-body').prepend(alert);
+        
+        setTimeout(function() {
+            alert.fadeOut('slow', function() {
+                $(this).remove();
+            });
+        }, 3000);
+    }
+    
+    // Inicializar cuando el DOM esté listo
+    $(document).ready(function() {
+        console.log('Inicializando módulo de gráficos...');
+        
+        // Inicializar modales
+        initModals();
+        
+        // Asignar evento al botón de generar gráfico
+        $('#btnGenerarGrafico').on('click', function() {
+            generarGrafico();
+        });
+        
+        // Mostrar datos cuando se abre el modal de datos
+        $('#datosModal').on('shown.bs.modal', function() {
+            console.log('Modal de datos abierto');
+        });
+        
+        // Generar gráfico cuando se abre el modal de gráficos
+        $('#modalGraficos').on('shown.bs.modal', function() {
+            console.log('Modal de gráficos abierto');
+            generarGrafico();
+        });
+        
+        // Limpiar gráfico al cerrar el modal
+        $('#modalGraficos').on('hidden.bs.modal', function() {
+            if (chartInstance) {
+                chartInstance.destroy();
+                chartInstance = null;
+            }
+        });
+        
+        // Regenerar gráfico al cambiar filtros
+        $('#tipoGrafico, #filtroGraficoEstado, #metricaGrafico').on('change', function() {
+            if ($('#modalGraficos').hasClass('in')) {
+                generarGrafico();
+            }
+        });
+        
+        console.log('Módulo de gráficos inicializado correctamente');
+    });
+    
+})();
